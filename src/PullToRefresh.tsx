@@ -182,6 +182,14 @@ export default class PullToRefresh extends Component<Props, State> {
                         y: -gestureState.dy,
                         animated: true,
                     });
+                } else {
+                    // 内部滚动组件既没有 scrollToOffset 也没有 scrollTo，
+                    // 之前这种情况会被静默忽略，导致向上滚动无效且难以排查。
+                    console.error(
+                        'PullToRefresh: the child scrollable exposes neither `scrollToOffset` ' +
+                        '(FlatList) nor `scrollTo` (ScrollView); cannot forward scroll. ' +
+                        'Ensure the single child is a ScrollView / FlatList (or compatible).'
+                    );
                 }
             }
         }
@@ -190,14 +198,19 @@ export default class PullToRefresh extends Component<Props, State> {
     onPanResponderRelease(event: GestureResponderEvent, gestureState: PanResponderGestureState) {
         // 判断是否达到了触发刷新的条件
         const threshold = this.props.refreshTriggerHeight || this.props.headerHeight;
-        if (this.containerTranslateY >= threshold) {
-            // 触发刷新
-            this.props.onRefresh();
-        } else {
-            // 没到刷新的位置，回退到顶部
-            this._resetContainerPosition();
+        try {
+            if (this.containerTranslateY >= threshold) {
+                // 触发刷新
+                this.props.onRefresh();
+            } else {
+                // 没到刷新的位置，回退到顶部
+                this._resetContainerPosition();
+            }
+        } finally {
+            // 即使 onRefresh 抛出异常，也要恢复内部滚动状态，避免组件停留在不一致的状态。
+            // 使用 finally 保证 checkScroll 一定执行，同时不吞掉用户回调抛出的错误。
+            this.checkScroll();
         }
-        this.checkScroll();
     }
 
     onResponderTerminationRequest(event: GestureResponderEvent): boolean {
@@ -222,12 +235,23 @@ export default class PullToRefresh extends Component<Props, State> {
     // 下拉容器的过程中，动态传递下拉的距离给 header 组件，直接调用方法，不走本组件的 setState，避免卡顿
     containerTopChange = ({ value }: { value: number }) => {
         this.containerTranslateY = value;
-        if (this.headerRef) {
-            this.headerRef.setProgress({
-                pullDistance: value,
-                percent: value / (this.props.refreshTriggerHeight || this.props.headerHeight),
-            });
+        if (!this.headerRef) {
+            return;
         }
+        if (typeof this.headerRef.setProgress !== 'function') {
+            // Header 组件必须暴露 setProgress 方法，否则下拉过程中无法更新进度。
+            // 之前这里会抛出难以定位的 TypeError，这里给出明确的报错信息。
+            console.error(
+                'PullToRefresh: HeaderComponent must expose a `setProgress` method. ' +
+                'Pull progress cannot be forwarded to the header. ' +
+                'See the README for the required Header component interface.'
+            );
+            return;
+        }
+        this.headerRef.setProgress({
+            pullDistance: value,
+            percent: value / (this.props.refreshTriggerHeight || this.props.headerHeight),
+        });
     };
 
     innerScrollCallback = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
