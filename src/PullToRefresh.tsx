@@ -15,6 +15,8 @@ import {
     NativeScrollEvent,
 } from 'react-native';
 
+import { resolveHeight, animateTo } from './utils';
+
 export interface PullToRefreshHeaderProps {
     // 当前下拉的距离，也穿给header，方便组件内部进行各种自定义计算
     pullDistance: number;
@@ -189,7 +191,7 @@ export default class PullToRefresh extends Component<Props, State> {
 
     onPanResponderRelease(event: GestureResponderEvent, gestureState: PanResponderGestureState) {
         // 判断是否达到了触发刷新的条件
-        const threshold = this.props.refreshTriggerHeight || this.props.headerHeight;
+        const threshold = resolveHeight(this.props.refreshTriggerHeight, this.props.headerHeight);
         if (this.containerTranslateY >= threshold) {
             // 触发刷新
             this.props.onRefresh();
@@ -212,11 +214,7 @@ export default class PullToRefresh extends Component<Props, State> {
     }
 
     _resetContainerPosition() {
-        Animated.timing(this.state.containerTop, {
-            toValue: 0,
-            duration: 250,
-            useNativeDriver: true,
-        }).start();
+        animateTo(this.state.containerTop, 0, 250);
     }
 
     // 下拉容器的过程中，动态传递下拉的距离给 header 组件，直接调用方法，不走本组件的 setState，避免卡顿
@@ -225,7 +223,7 @@ export default class PullToRefresh extends Component<Props, State> {
         if (this.headerRef) {
             this.headerRef.setProgress({
                 pullDistance: value,
-                percent: value / (this.props.refreshTriggerHeight || this.props.headerHeight),
+                percent: value / resolveHeight(this.props.refreshTriggerHeight, this.props.headerHeight),
             });
         }
     };
@@ -258,19 +256,11 @@ export default class PullToRefresh extends Component<Props, State> {
     componentDidUpdate(prevProps: Readonly<Props>, prevState: Readonly<State>) {
         if (!prevProps.refreshing && this.props.refreshing) {
             // 从 未加载 变化到 加载中
-            const holdHeight = this.props.refreshingHoldHeight || this.props.headerHeight;
-            Animated.timing(this.state.containerTop, {
-                toValue: holdHeight,
-                duration: 150,
-                useNativeDriver: true,
-            }).start();
+            const holdHeight = resolveHeight(this.props.refreshingHoldHeight, this.props.headerHeight);
+            animateTo(this.state.containerTop, holdHeight, 150);
         } else if (prevProps.refreshing && !this.props.refreshing) {
             // 从 加载中 变化到 未加载
-            Animated.timing(this.state.containerTop, {
-                toValue: 0,
-                duration: 250,
-                useNativeDriver: true,
-            }).start();
+            animateTo(this.state.containerTop, 0, 250);
         }
     }
 
@@ -286,7 +276,7 @@ export default class PullToRefresh extends Component<Props, State> {
             top: -this.props.headerHeight,
             transform: [{ translateY: this.state.containerTop }],
         };
-        const percent = Animated.divide(this.state.containerTop, this.props.refreshTriggerHeight || this.props.headerHeight);
+        const percent = Animated.divide(this.state.containerTop, resolveHeight(this.props.refreshTriggerHeight, this.props.headerHeight));
         const Header = this.props.HeaderComponent;
         return (
             <Animated.View style={style}>

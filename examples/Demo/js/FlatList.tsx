@@ -97,6 +97,35 @@ export default class App extends React.Component<{}, State> {
         );
     };
 
+    // FlatList renderItem prop bound to a given prefix
+    _flatListRenderItem = (prefix: string) => ({ item, index }: { item: DataItem; index: number }) => {
+        return this._renderItem(item, index, prefix);
+    };
+
+    // shared props for the demo FlatList
+    _flatListProps(prefix: string) {
+        return {
+            style: { flex: 1 } as ViewStyle,
+            data: this.state.data,
+            scrollEventThrottle: 20,
+            pinchGestureEnabled: false,
+            renderItem: this._flatListRenderItem(prefix),
+        };
+    }
+
+    // shared props for the PullToRefresh wrapper in the demos
+    _pullToRefreshProps() {
+        return {
+            HeaderComponent: Header,
+            headerHeight: 100,
+            refreshTriggerHeight: 140,
+            refreshingHoldHeight: 140,
+            refreshing: this.state.refreshing,
+            onRefresh: this.onRefresh,
+            style: { flex: 1, backgroundColor: 'red' } as ViewStyle,
+        };
+    }
+
     onRefresh = () => {
         this.setState({
             refreshing: true,
@@ -114,37 +143,15 @@ export default class App extends React.Component<{}, State> {
     // 测试 FlatList 嵌套
     flatListTest() {
         return (
-            <PullToRefresh
-                HeaderComponent={Header}
-                headerHeight={100}
-                refreshTriggerHeight={140}
-                refreshingHoldHeight={140}
-                refreshing={this.state.refreshing}
-                onRefresh={this.onRefresh}
-                style={{ flex: 1, backgroundColor: 'red' }}
-            >
-                <FlatList
-                    style={{ flex: 1 }}
-                    data={this.state.data}
-                    scrollEventThrottle={20}
-                    pinchGestureEnabled={false}
-                    renderItem={({ item, index }: { item: DataItem; index: number}) => { return this._renderItem(item, index, 'FlatList'); }}
-                />
+            <PullToRefresh {...this._pullToRefreshProps()}>
+                <FlatList {...this._flatListProps('FlatList')} />
             </PullToRefresh>
         );
     }
 
     scrollViewTest() {
         return (
-            <PullToRefresh
-                HeaderComponent={Header}
-                headerHeight={100}
-                refreshTriggerHeight={140}
-                refreshingHoldHeight={140}
-                refreshing={this.state.refreshing}
-                onRefresh={this.onRefresh}
-                style={{ flex: 1, backgroundColor: 'red' }}
-            >
+            <PullToRefresh {...this._pullToRefreshProps()}>
                 <ScrollView>
                     {this.state.data.map((obj, index) =>{
                         return this._renderItem(obj, index, 'scroll3');
@@ -157,13 +164,7 @@ export default class App extends React.Component<{}, State> {
     nestScrollViewTest() {
         return (
             <NestScrollView>
-                <FlatList
-                    style={{ flex: 1 }}
-                    data={this.state.data}
-                    scrollEventThrottle={20}
-                    pinchGestureEnabled={false}
-                    renderItem={({ item, index }: { item: DataItem; index: number}) => { return this._renderItem(item, index, 'FlatList'); }}
-                />
+                <FlatList {...this._flatListProps('FlatList')} />
             </NestScrollView>
         );
     }
@@ -182,14 +183,7 @@ export default class App extends React.Component<{}, State> {
 
     snapTest() {
         return (
-            <FlatList
-                snapToOffsets={[40]}
-                style={{ flex: 1 }}
-                data={this.state.data}
-                scrollEventThrottle={20}
-                pinchGestureEnabled={false}
-                renderItem={({ item, index }: { item: DataItem; index: number}) => { return this._renderItem(item, index, 'FlatList'); }}
-            />
+            <FlatList snapToOffsets={[40]} {...this._flatListProps('FlatList')} />
         );
     }
 
